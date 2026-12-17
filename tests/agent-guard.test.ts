@@ -1876,6 +1876,8 @@ test('skill actions keep their required fields and refuse fields from other acti
           old: 'Read the synthetic record.',
           new: 'Read the revised synthetic record.',
         },
+        { action: 'usage' },
+        { action: 'forget', name: 'synthetic-procedure' },
       ];
       for (const args of valid)
         await skill.execute(
@@ -1888,7 +1890,7 @@ test('skill actions keep their required fields and refuse fields from other acti
         );
       assert.deepEqual(
         managed.map(({ action }) => action),
-        ['skill_overlays', 'skill_save', 'skill_patch'],
+        ['skill_overlays', 'skill_save', 'skill_patch', 'skill_usage', 'skill_forget'],
       );
       const invalid = [
         {},
@@ -1915,7 +1917,7 @@ test('skill actions keep their required fields and refuse fields from other acti
         }
         await assert.rejects(skill.execute(parsed), /Invalid skills input/);
       }
-      assert.equal(managed.length, 3);
+      assert.equal(managed.length, 5);
     },
     {
       manage: async (action, args) => {

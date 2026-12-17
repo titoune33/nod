@@ -86,6 +86,7 @@ const skillSchema = z.object({
   learned: timestamp,
   updated: timestamp,
   used: timestamp.optional(),
+  uses: z.number().int().nonnegative().optional(),
   edited: timestamp.optional(),
   turn: z.uuid().optional(),
   overlayFor: skillName.optional(),

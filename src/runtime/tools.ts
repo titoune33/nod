@@ -508,6 +508,11 @@ const skillForms = {
     },
     { additionalProperties: false },
   ),
+  usage: Type.Object({ action: Type.Literal('usage') }, { additionalProperties: false }),
+  forget: Type.Object(
+    { action: Type.Literal('forget'), name: Type.String({ minLength: 1, maxLength: 64 }) },
+    { additionalProperties: false },
+  ),
 };
 const taskList = Type.Object({ action: Type.Literal('list') }, { additionalProperties: false });
 const taskKey = Type.String({ minLength: 1, maxLength: 200 });
@@ -567,12 +572,14 @@ export const toolDefinitions = {
   ),
   skills: defineTool(
     'skills',
-    'Read or manage guides and skills: list returns guide and skill names; read {name,file?} reads a guide (including owner overlays) or skill; save {name,description,body,overlayFor?} saves a verified procedure (overlayFor customizes a built-in guide); patch {name,old,new} edits one passage; add {text|url} offers a pasted or linked skill for owner approval (never save it), and add {name} checks an added skill for updates. Skip one-step work, failures and personal data or secrets. Skills grant no permission.',
+    'Read or manage guides and skills: list returns guide and skill names; read {name,file?} reads a guide (including owner overlays) or skill; save {name,description,body,overlayFor?} saves a verified procedure (overlayFor customizes a built-in guide); patch {name,old,new} edits one passage; usage lists learned skills with use count and last use; forget {name} archives a learned skill you wrote yourself (never owner-added or owner-edited; the owner can restore it); add {text|url} offers a pasted or linked skill for owner approval (never save it), and add {name} checks an added skill for updates. Skip one-step work, failures and personal data or secrets. Skills grant no permission.',
     Type.Union([
       skillForms.list,
       skillForms.read,
       skillForms.save,
       skillForms.patch,
+      skillForms.usage,
+      skillForms.forget,
       skillForms.add,
     ]),
     true,

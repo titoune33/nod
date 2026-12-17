@@ -1675,6 +1675,74 @@ test('an agent cannot overwrite a skill the owner edited', async () => {
   assert.equal(await body('owner-flow'), 'Owner steps again.');
 });
 
+test('the agent sees skill use counts and can forget only its own unedited skills', async () => {
+  const memory = createMemoryService({
+    pool: {
+      query: async () => ({ rows: [{ now: new Date().toISOString() }] }),
+    } as unknown as pg.Pool,
+    ownerId: 'skill-owner',
+    store: memoryObjectStore(),
+  });
+  const curator: MemoryCurator = {
+    id: 'fixture',
+    configured: true,
+    curate: async (request) => {
+      const draft = (request.input as { draft: { description: string; body: string } }).draft;
+      return { skill: { description: draft.description, body: draft.body } };
+    },
+  };
+  const events: AnalyticsEvent[] = [];
+  const skills = createLearnedSkills({
+    memory,
+    curator,
+    builtIn: [],
+    redact: (text) => text,
+    analytics: (event) => events.push(event),
+  });
+  const save = (name: string) =>
+    skills.learn(
+      {
+        action: 'save',
+        name,
+        description: 'Use when testing synthetic flows.',
+        body: 'Run the ' + name + ' step.',
+      },
+      randomUUID(),
+    );
+
+  await save('recent-flow');
+  await save('rare-flow');
+  await skills.read('recent-flow');
+  await skills.read('recent-flow');
+  assert.deepEqual(
+    (await skills.usage()).map(({ name, uses }) => ({ name, uses })),
+    [
+      { name: 'recent-flow', uses: 2 },
+      { name: 'rare-flow', uses: 0 },
+    ],
+  );
+
+  events.length = 0;
+  assert.deepEqual(await skills.remove('recent-flow'), {
+    status: 'forgotten',
+    name: 'recent-flow',
+  });
+  const tree = await memory.load();
+  assert.ok(!tree.skills.some((skill) => skill.name === 'recent-flow'));
+  assert.ok(tree.skillArchive.some((skill) => skill.name === 'recent-flow'));
+  assert.deepEqual(events, [
+    {
+      event: 'memory_changed',
+      properties: { kind: 'skill', operation: 'forget', actor: 'agent', skill_type: 'learned' },
+    },
+  ]);
+  await assert.rejects(skills.remove('recent-flow'), /No learned skill/);
+
+  await skills.change('rare-flow', { body: 'Owner steps.' });
+  await assert.rejects(skills.remove('rare-flow'), /owner edited/);
+  assert.ok((await memory.load()).skills.some((skill) => skill.name === 'rare-flow'));
+});
+
 test('skill saves drop invisible characters and refuse hidden orders the agent wrote', async () => {
   const memory = createMemoryService({
     pool: {

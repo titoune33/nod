@@ -257,6 +257,7 @@ export function createTurnManage(options: {
       used.add(name);
       return result;
     }
+    if (action === 'skill_usage') return learnedSkills.usage();
     if (action === 'skill_overlays') {
       const overlays = await learnedSkills.overlayFor(String(args.name));
       if (overlays?.length) {
@@ -285,6 +286,15 @@ export function createTurnManage(options: {
         'agent',
         turn.chat ? 'bot' : 'nod',
       );
+    }
+    if (action === 'skill_forget') {
+      const origin = await turnOrigin(turn.turnId);
+      if (!origin || !['user', 'schedule', 'task'].includes(origin.source))
+        throw new Error(
+          'Only work the owner started, in chat, a task or a schedule, can forget a skill.',
+        );
+      await admit?.(false);
+      return learnedSkills.remove(String(args.name));
     }
     await admit?.(false);
     if (action === 'memory_learn') {

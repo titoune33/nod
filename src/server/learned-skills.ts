@@ -25,7 +25,6 @@ export const skillRefusal = (reason: SkillRefusal, message: string, statusCode?:
 
 export const refusalReason = (error: unknown) =>
   z.object({ skillRefusal: z.enum(skillRefusals) }).safeParse(error).data?.skillRefusal;
-const day = 24 * 60 * 60 * 1000;
 const sensitiveTopics =
   'health, religion, politics, sexuality, gender identity, ethnicity, immigration status or criminal history';
 
@@ -370,16 +369,17 @@ export function createLearnedSkills(options: {
     }
     if (chat)
       options.analytics?.({ event: 'skill_read', properties: { skill_type: 'learned', chat } });
-    if (Date.now() - Date.parse(skill.used ?? skill.learned) > day)
-      await memory
-        .edit(
-          (tree) => {
-            const fresh = tree.skills.find((item) => item.name === name);
-            if (fresh) fresh.used = new Date().toISOString();
-          },
-          { allowDisabled: true },
-        )
-        .catch(() => {});
+    await memory
+      .edit(
+        (tree) => {
+          const fresh = tree.skills.find((item) => item.name === name);
+          if (!fresh) return;
+          fresh.uses = (fresh.uses ?? 0) + 1;
+          fresh.used = new Date().toISOString();
+        },
+        { allowDisabled: true },
+      )
+      .catch(() => {});
     return {
       name: skill.name,
       description: skill.description,
@@ -474,6 +474,47 @@ export function createLearnedSkills(options: {
         })),
       ...added,
     ].toSorted((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async function usage() {
+    return (await memory.load()).skills
+      .map((skill) => ({
+        name: skill.name,
+        description: skill.description,
+        uses: skill.uses ?? 0,
+        lastUsed: skill.used ?? null,
+        learned: skill.learned,
+        stale: Boolean(skill.stale),
+        edited: Boolean(skill.edited),
+        ...(skill.overlayFor ? { overlayFor: skill.overlayFor } : {}),
+      }))
+      .toSorted((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
+  }
+
+  async function remove(name: string) {
+    const target = skillName.parse(name);
+    if (await addedName(target))
+      fail(
+        'That skill was added by the owner, so you cannot forget it. Ask the owner before removing it.',
+        409,
+      );
+    await memory.edit(
+      (tree) => {
+        const skill = tree.skills.find((item) => item.name === target);
+        if (!skill) fail('No learned skill has this name.', 404);
+        if (skill.edited)
+          fail(
+            'The owner edited this skill, so you cannot forget it. Ask the owner before removing it.',
+            403,
+          );
+        const { history: _history, ...kept } = skill;
+        tree.skills = tree.skills.filter((item) => item !== skill);
+        tree.skillArchive = [...tree.skillArchive, { ...kept, archived: new Date().toISOString() }];
+      },
+      { allowDisabled: true },
+    );
+    remembered('forget', 'agent');
+    return { status: 'forgotten', name: target };
   }
 
   async function change(name: string, raw: unknown) {
@@ -616,6 +657,8 @@ export function createLearnedSkills(options: {
     recordOutcome,
     restore,
     index,
+    usage,
+    remove,
     change,
     create,
     forget,
