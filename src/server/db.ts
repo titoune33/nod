@@ -215,6 +215,10 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS approvals_execution_turn ON approvals(execution_turn_id);
     CREATE INDEX IF NOT EXISTS approvals_confirmation_message ON approvals(confirmation_message_id);
     CREATE INDEX IF NOT EXISTS approvals_memory_save ON approvals(owner_id,source_message_id) WHERE action='NOD_memory_save';
+    CREATE TABLE IF NOT EXISTS approval_modes (
+      owner_id text NOT NULL, action text NOT NULL, mode text NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (owner_id,action)
+    );
     CREATE TABLE IF NOT EXISTS card_offers (
       id text NOT NULL, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
       kind text NOT NULL, payload jsonb NOT NULL,

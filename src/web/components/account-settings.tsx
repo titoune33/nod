@@ -17,6 +17,7 @@ import { DataSharing } from './data-sharing';
 import { SettingRow } from './setting-row';
 import { LocalFilesSettings } from './local-files-settings';
 import { ComputerUseSettings } from './computer-use-settings';
+import { ApprovalModesSettings } from './approval-modes-settings';
 import { ModelSettings } from './models';
 import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
@@ -390,6 +391,16 @@ export function AccountSettings({
                     Computer use
                   </h2>
                   <ComputerUseSettings />
+                </section>
+                <section
+                  className="settings-category"
+                  aria-labelledby={`${id}-approvals`}
+                  hidden={section !== 'approvals'}
+                >
+                  <h2 id={`${id}-approvals`} tabIndex={-1}>
+                    Approvals
+                  </h2>
+                  <ApprovalModesSettings />
                 </section>
                 {pagesVisited && (
                   <Suspense fallback={null}>

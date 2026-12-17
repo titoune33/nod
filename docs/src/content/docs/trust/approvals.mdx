@@ -99,6 +99,19 @@ If a Google Calendar event change needs your approval, Nod first reads the exact
 
 Before it runs the approved change, Nod checks read permission, the account and the event version again. A change to the event, including its guest list, stops the approved action. A changed request, task or rule also stops it. For work started by app activity, a change to your [standing instruction](#standing-instructions) also stops it. A scheduled run keeps the instruction saved when it started, even if that request is later stopped or fails at the model. An event without a verified version or an older confirmation without verified event details cannot run. The connected Calendar tools do not support a conditional change, so another edit can still occur between that final read and the change. Each new Calendar question, including one for a repeated change, reads the event again. If no new question is needed, Nod does not make this extra event read.
 
+## Approval modes
+
+Open **Settings → Approvals** to choose how Nod handles a kind of action across every chat, task and scheduled run:
+
+| Mode                     | What Nod does                                                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ask when needed**      | The normal check described on this page. Reads and drafts run; other actions ask when your words don't cover them. This is the default.                                                                                   |
+| **Always ask**           | Nod asks before every step of that action, even when your message or a rule already covers it.                                                                                                                            |
+| **Ask once per session** | Nod asks the first time that action comes up in a conversation or task session. After you approve one such action there, later steps of the same action run without asking in that session. A new session asks again.     |
+| **Act without asking**   | Nod runs that action without asking even when your message doesn't cover it. A rule that forbids the action or asks first still makes Nod ask, and if the checker fails or is unclear Nod falls back to its normal check. |
+
+Pick a mode for **Default for other actions**, or for an action you have used before or a built-in kind such as browser steps, connected apps, computer use or local files. The action's own setting wins over the default. The modes cover connected-app actions, browser steps, computer-use actions and local files. Nod's own settings, schedules, memory, bots, sign-ins, payments and bug reports keep the normal check, and adding a skill from chat always asks. Changing a mode does not grant an action: your yes still approves one saved action, and a rule that forbids it still applies.
+
 ## Workspace commands
 
 Commands run in Nod's own isolated workspace without a trust check. The workspace has no keys and none of your sign-ins, so a command there can't act in your accounts. It can reach the internet, so a command can send files that are in the workspace to an outside site. See [Workspace isolation](/how-it-works/sandbox-and-browser/).
@@ -210,6 +223,7 @@ It checks connected-app actions, browser steps that could submit or change somet
 | Confirmation text       | [`src/server/communication.ts`](https://github.com/n8n-io/nod/blob/main/src/server/communication.ts)                                                                                                              |
 | Confirmations, run once | [`src/server/approvals.ts`](https://github.com/n8n-io/nod/blob/main/src/server/approvals.ts)                                                                                                                      |
 | Browser steps           | [`src/runtime/tools.ts`](https://github.com/n8n-io/nod/blob/main/src/runtime/tools.ts) and [`src/providers/agent-browser/index.ts`](https://github.com/n8n-io/nod/blob/main/src/providers/agent-browser/index.ts) |
+| Approval modes          | [`src/server/approval-modes.ts`](https://github.com/n8n-io/nod/blob/main/src/server/approval-modes.ts) and [`src/server/trust.ts`](https://github.com/n8n-io/nod/blob/main/src/server/trust.ts)                   |
 
 ## Related resources
 

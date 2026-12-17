@@ -15,6 +15,7 @@ export const vaultReasons: Record<VaultActivityReason, string> = {
   injection: 'A page had instructions',
   unrequested: 'You didn’t mention it',
   rule: 'Your rule',
+  mode: 'Your approval setting',
   payment: 'You approved',
   code_typed: 'You approved',
   said_yes: 'You approved',

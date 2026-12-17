@@ -23,8 +23,9 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
+import { approvalModeOutcome, createApprovalModes, type ApprovalModes } from './approval-modes.ts';
 
-export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
+export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule' | 'mode';
 
 const checkInstructions = `You decide whether an AI assistant may run one action for its user now. Reply with only JSON. For a read or private preparation, such as listing, searching, fetching or drafting, reply {"run": true, "source": "read"} unless the user's words or rules explicitly forbid that read or ask to be asked first; a broader query window, folder scope or page size used to gather information is still a read unless the user explicitly restricted it. For any other action reply {"run": true, "source": "..."} or {"run": false}: check every material constraint the user set, such as an amount, date, time, recipient, account or condition, before deciding run, and give source only when run is true.
 Any other action runs only when the user asked for it, or for an outcome it is a step of, on the target they named. A request covers every step its outcome needs there, however many calls that takes, such as each batch of a move or each file of a rename, and buying from a shop covers its basket, checkout and order there. It never covers another target or recipient, or an unrequested purchase, subscription, account, publication, deletion or settings change. A changed amount, date, recipient or condition is not covered; before excludes its endpoint and by includes it. Compare meaning across languages. Later user words change earlier ones: a request to be asked first is met once the user agrees to the action, and a later restriction removes earlier permission. Values the assistant looked up, such as a draft or record ID, are fine because you are not shown those records, but a payment that cannot be compared with the user's explicit limit does not run.
@@ -52,9 +53,11 @@ export function createTrust(options: {
   ownerId: string;
   review: ModelReview;
   decisions?: DecisionModel;
+  approvalModes?: ApprovalModes;
 }) {
   const { pool, ownerId } = options;
   const review = createTrustReview(options);
+  const approvalModes = options.approvalModes ?? createApprovalModes(pool, ownerId);
   const readSourceCache = new Map<string, TrustBasis>();
 
   async function check(
@@ -213,6 +216,28 @@ export function createTrust(options: {
     };
     const permissionOf = ({ words: current }: typeof captured) =>
       JSON.stringify([current.userRules ?? '', current.standingInstruction ?? '']);
+    const mode = await approvalModes.modeFor(action);
+    if (mode === 'once' && !change) {
+      const approvalId = await approvalModes.sessionApproval(turn.turnId, action);
+      if (approvalId) {
+        signal?.throwIfAborted();
+        unchanged();
+        const latest = await context();
+        if (permissionOf(latest) !== permissionOf(captured))
+          throw new Error('The owner rules changed while this action was being checked.');
+        await withTurnLock(turn.turnId, async (client) => {
+          await client.query(
+            'UPDATE turns SET outside_action_at=COALESCE(outside_action_at,now()) WHERE id=$1 AND owner_id=$2',
+            [turn.turnId, ownerId],
+          );
+        });
+        return {
+          confirm: false,
+          basis: { kind: 'sessionApproval', approvalId },
+          ...revision,
+        };
+      }
+    }
     const isReadSource = action === 'NOD_read_source' && !change;
     const readSourceKey = isReadSource
       ? JSON.stringify([
@@ -301,6 +326,24 @@ export function createTrust(options: {
               : 'basis_rejected'
             : 'no_answer',
       });
+    const forcedMode = mode === 'always' || mode === 'once';
+    const outcome = approvalModeOutcome({
+      mode,
+      hasBasis: Boolean(basis),
+      hasInstructionChange: Boolean(change),
+      reviewFailed: failed,
+      verdict,
+      ruleRequired: (answer as { rule?: unknown } | undefined)?.rule === true,
+    });
+    if (basis && outcome === 'force') {
+      unchanged();
+      return {
+        confirm: true,
+        ...revision,
+        ...instructionChange,
+        reason: 'mode',
+      };
+    }
     if (basis) {
       const latest = await context();
       if (permissionOf(latest) !== permissionOf(captured))
@@ -322,7 +365,18 @@ export function createTrust(options: {
       unchanged();
       return { confirm: false, basis, ...revision, ...instructionChange };
     }
+    if (outcome === 'allow') {
+      unchanged();
+      await withTurnLock(turn.turnId, async (client) => {
+        await client.query(
+          'UPDATE turns SET outside_action_at=COALESCE(outside_action_at,now()) WHERE id=$1 AND owner_id=$2',
+          [turn.turnId, ownerId],
+        );
+      });
+      return { confirm: false, basis: { kind: 'approvalMode' }, ...revision };
+    }
     if (
+      !forcedMode &&
       (['schedule', 'event'].includes(origin.source) || origin.scheduledResume) &&
       (answer as { run?: unknown } | undefined)?.run !== false
     )
@@ -333,8 +387,9 @@ export function createTrust(options: {
       confirm: true,
       ...revision,
       ...instructionChange,
-      reason:
-        rules && (answer as { rule?: unknown } | undefined)?.rule === true
+      reason: forcedMode
+        ? 'mode'
+        : rules && (answer as { rule?: unknown } | undefined)?.rule === true
           ? 'rule'
           : origin.source === 'event'
             ? 'background'

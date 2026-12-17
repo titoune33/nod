@@ -174,6 +174,7 @@ export type VaultActivityReason =
   | 'injection'
   | 'unrequested'
   | 'rule'
+  | 'mode'
   | 'payment'
   | 'code_typed'
   | 'said_yes'

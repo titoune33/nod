@@ -18,6 +18,7 @@ import type { MemoryChange } from './analytics.ts';
 import { modelSelectionInput, type createModelService } from './models.ts';
 import { defaultEffort } from '../shared/model-defaults.ts';
 import type { ModelRoute, ModelSelection } from '../shared/models.ts';
+import { createApprovalModes } from './approval-modes.ts';
 
 type ModelScope = 'chat' | 'schedules' | 'schedule' | 'task';
 
@@ -509,6 +510,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     app.delete('/api/memory/skills/:name', (request) =>
       changed(learnedSkills?.forget(skillName(request.params))),
     );
+    createApprovalModes(pool, ownerId).registerRoutes(app);
     schedules.registerRoutes(app);
   }
 

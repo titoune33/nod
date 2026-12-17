@@ -27,6 +27,7 @@ const sectionIcons = {
   memory: Brain,
   skills: ListChecks,
   computer: Monitor,
+  approvals: ShieldCheck,
   privacy: ShieldCheck,
   usage: Gauge,
   vault: Vault,

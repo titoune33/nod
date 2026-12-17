@@ -11,7 +11,9 @@ export type TrustBecause =
   | { kind: 'message'; text: string; whole?: true }
   | { kind: 'schedule' | 'standing' | 'rule'; text: string }
   | { kind: 'approved' }
-  | { kind: 'scheduleApproval' };
+  | { kind: 'scheduleApproval' }
+  | { kind: 'approvalMode' }
+  | { kind: 'sessionApproval' };
 
 export interface TrustAction {
   label: string;
@@ -41,6 +43,8 @@ export function actionText(action: Pick<TrustAction, 'label' | 'target'>) {
 export function becauseText(reason: TrustBecause) {
   if (reason.kind === 'approved') return 'You approved it';
   if (reason.kind === 'scheduleApproval') return 'You approved this schedule';
+  if (reason.kind === 'approvalMode') return 'Your approval setting allows it';
+  if (reason.kind === 'sessionApproval') return 'You approved it for this session';
   if (reason.kind === 'message' && reason.whole) return 'You asked for it';
   const quote = `“${reason.text}”`;
   if (reason.kind === 'message') return `You said ${quote}`;
